@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>Pillow Performance MAX — Sleep on your mistakes.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light;
+    --paper: #F0ECE1;
+    --paper-dim: #E7E1D2;
+    --ink: #1B1D1F;
+    --ink-soft: #4A4A44;
+    --mustard: #C99A2E;
+    --mustard-deep: #A8791D;
+    --rust: #A23B2B;
+    --rust-deep: #7E2C1F;
+    --sage: #63695E;
+    --line: rgba(27,29,31,0.16);
+    --stamp: #A23B2B;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--mustard); color:var(--ink);}
+  a{color:inherit;}
+  img{max-width:100%;}
+
+  .mono{
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.03em;
+  }
+  .label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.72rem;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--sage);
+  }
+  h1,h2,h3{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  .wrap{
+    max-width:960px;
+    margin:0 auto;
+    padding:0 24px;
+  }
+
+  /* ---- top file bar ---- */
+  .filebar{
+    border-bottom:1.5px solid var(--ink);
+    background:var(--paper);
+    position:sticky;
+    top:0;
+    z-index:50;
+  }
+  .filebar-inner{
+    max-width:960px;
+    margin:0 auto;
+    padding:14px 24px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .filebar-tag{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.72rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+  }
+  .filebar-cta{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.72rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    border:1.5px solid var(--ink);
+    padding:8px 14px;
+    text-decoration:none;
+    color:var(--ink);
+    transition:background .15s ease, color .15s ease;
+    white-space:nowrap;
+  }
+  .filebar-cta:hover{background:var(--ink); color:var(--paper);}
+
+  /* ---- hero / dossier ---- */
+  .hero{
+    padding:64px 0 40px;
+    position:relative;
+  }
+  .dossier{
+    border:1.5px solid var(--ink);
+    background:#FBF9F3;
+    position:relative;
+    overflow:hidden;
+    box-shadow:8px 8px 0 rgba(27,29,31,0.08);
+  }
+  .dossier-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:14px 22px;
+    border-bottom:1px dashed var(--line);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.7rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--sage);
+  }
+  .dossier-body{
+    padding:40px 34px 44px;
+  }
+  .eyebrow{
+    display:inline-block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--rust);
+    margin-bottom:18px;
+    border:1px solid var(--rust);
+    padding:4px 10px;
+  }
+  .hero h1{
+    font-size:clamp(2.1rem, 5.4vw, 3.6rem);
+    line-height:1.06;
+  }
+  .hero h1 .strike{
+    text-decoration: line-through wavy var(--rust);
+    text-decoration-thickness: 2px;
+  }
+  .hero h2{
+    font-size:clamp(1.2rem, 2.6vw, 1.6rem);
+    font-weight:500;
+    font-style:italic;
+    color:var(--ink-soft);
+    margin-top:10px;
+  }
+  .hero p.lede{
+    max-width:56ch;
+    margin-top:26px;
+    font-size:1.05rem;
+    color:var(--ink-soft);
+  }
+  .stamp{
+    position:absolute;
+    top:28px;
+    right:26px;
+    border:3px solid var(--stamp);
+    color:var(--stamp);
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;
+    font-size:0.85rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    padding:8px 14px;
+    transform:rotate(8deg);
+    opacity:0.85;
+    pointer-events:none;
+    animation: stampIn .6s cubic-bezier(.2,1.4,.4,1) .3s both;
+  }
+  @keyframes stampIn{
+    from{transform:rotate(8deg) scale(2.4); opacity:0;}
+    to{transform:rotate(8deg) scale(1); opacity:0.85;}
+  }
+  @media (max-width:640px){
+    .stamp{position:static; display:inline-block; margin-top:20px; transform:rotate(-2deg);}
+  }
+
+  /* ---- section rhythm ---- */
+  section{padding:76px 0;}
+  .section-divider{
+    border:none;
+    border-top:1px dashed var(--line);
+    margin:0;
+  }
+  .section-head{
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    margin-bottom:28px;
+  }
+  .section-head .num{
+    font-family:'IBM Plex Mono',monospace;
+    color:var(--rust);
+    font-size:0.85rem;
+  }
+  .section-title{
+    font-size:clamp(1.5rem,3.4vw,2.1rem);
+  }
+
+  /* ---- confession block ---- */
+  .confess{
+    text-align:center;
+    max-width:640px;
+    margin:0 auto;
+  }
+  .confess h2{font-size:clamp(1.5rem,3.6vw,2.2rem); line-height:1.2;}
+  .confess .quotes{
+    margin-top:36px;
+    text-align:left;
+    border-left:3px solid var(--mustard-deep);
+    padding-left:20px;
+    display:grid;
+    gap:14px;
+  }
+  .confess .quotes p{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    font-size:1.1rem;
+    color:var(--ink);
+    margin:0;
+  }
+
+  /* ---- performance review sleep mode ---- */
+  .review-strip{
+    background:var(--ink);
+    color:var(--paper);
+  }
+  .review-strip .wrap{padding-top:76px;padding-bottom:76px;}
+  .review-strip .label{color:var(--mustard);}
+  .review-strip h2{color:var(--paper); font-size:clamp(1.6rem,4vw,2.3rem);}
+  .review-flow{
+    margin-top:32px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:0;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.9rem;
+  }
+  .review-flow span{
+    padding:10px 18px;
+    border:1px solid rgba(240,236,225,0.35);
+    border-right:none;
+  }
+  .review-flow span:last-child{border-right:1px solid rgba(240,236,225,0.35);}
+  .review-strip p.sub{color:#C9C4B4; max-width:52ch; margin-top:28px;}
+
+  /* ---- feature grid ---- */
+  .features{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:1px;
+    background:var(--ink);
+    border:1px solid var(--ink);
+  }
+  @media (max-width:720px){ .features{grid-template-columns:1fr;} }
+  .feature{
+    background:var(--paper);
+    padding:32px 30px;
+    position:relative;
+    transition:background .18s ease;
+  }
+  .feature:hover{background:var(--paper-dim);}
+  .feature .ficon{font-size:1.5rem;}
+  .feature h3{
+    font-size:1.2rem;
+    margin-top:12px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .feature p{margin-top:10px; color:var(--ink-soft); font-size:0.97rem;}
+  .feature .cite{
+    margin-top:14px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.85rem;
+    color:var(--rust-deep);
+    border-left:2px solid var(--rust);
+    padding-left:10px;
+  }
+
+  /* ---- testimonials ---- */
+  .testi-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:20px;
+  }
+  @media (max-width:800px){ .testi-grid{grid-template-columns:1fr;} }
+  .testi{
+    border:1px solid var(--line);
+    padding:26px 22px;
+    background:#FBF9F3;
+  }
+  .testi .stars{color:var(--mustard-deep); letter-spacing:0.15em; font-size:0.95rem;}
+  .testi p{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    margin:14px 0 18px;
+    font-size:1.05rem;
+  }
+  .testi .who{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.72rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--sage);
+  }
+
+  /* ---- comparison table ---- */
+  table.compare{
+    width:100%;
+    border-collapse:collapse;
+    font-size:0.96rem;
+  }
+  table.compare th, table.compare td{
+    border:1px solid var(--line);
+    padding:14px 16px;
+    text-align:left;
+  }
+  table.compare thead th{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.72rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    background:var(--ink);
+    color:var(--paper);
+    border-color:var(--ink);
+  }
+  table.compare td:nth-child(2), table.compare td:nth-child(3){text-align:center;}
+  table.compare tbody tr:nth-child(odd){background:var(--paper-dim);}
+  .yes{color:#3E6B4C; font-weight:600;}
+  .no{color:var(--rust-deep); font-weight:600;}
+
+  /* ---- pricing ---- */
+  .pricing-card{
+    border:1.5px solid var(--ink);
+    background:#FBF9F3;
+    max-width:520px;
+    margin:0 auto;
+    box-shadow:8px 8px 0 rgba(27,29,31,0.08);
+  }
+  .pricing-head{
+    padding:24px 30px 0;
+    text-align:center;
+  }
+  .price{
+    font-family:'Fraunces',serif;
+    font-size:clamp(3rem,9vw,4.2rem);
+    font-weight:700;
+    text-align:center;
+    padding:8px 0 0;
+  }
+  .price sup{font-size:0.4em; vertical-align:top; top:0.5em; position:relative;}
+  .pricing-sub{
+    text-align:center;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.78rem;
+    color:var(--sage);
+    padding-bottom:20px;
+  }
+  .pricing-list{
+    list-style:none;
+    margin:0;
+    padding:26px 34px;
+    border-top:1px dashed var(--line);
+    display:grid;
+    gap:10px;
+    font-size:0.96rem;
+  }
+  .pricing-list li{display:flex; gap:10px; align-items:baseline;}
+  .pricing-list li::before{content:"—"; color:var(--rust);}
+  .pricing-cta{
+    display:block;
+    text-align:center;
+    margin:0 30px 28px;
+    padding:16px;
+    background:var(--ink);
+    color:var(--paper);
+    text-decoration:none;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.85rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    transition:background .15s ease;
+  }
+  .pricing-cta:hover{background:var(--rust-deep);}
+  .finance-note{
+    text-align:center;
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    padding:0 30px 26px;
+  }
+
+  /* ---- faq ---- */
+  .faq-item{
+    border-bottom:1px dashed var(--line);
+    padding:22px 0;
+  }
+  .faq-item:first-child{border-top:1px dashed var(--line);}
+  .faq-q{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:1.1rem;
+  }
+  .faq-a{color:var(--ink-soft); margin-top:8px;}
+
+  /* ---- final cta ---- */
+  .final{
+    text-align:center;
+    background:var(--ink);
+    color:var(--paper);
+  }
+  .final h2{color:var(--paper); font-size:clamp(1.7rem,4.6vw,2.6rem); line-height:1.15;}
+  .final .sub{
+    color:var(--paper);
+    opacity:0.75;
+    font-style:italic;
+    font-family:'Fraunces',serif;
+    margin-top:6px;
+    font-size:1.1rem;
+  }
+  .final-cta{
+    display:inline-block;
+    margin-top:34px;
+    padding:18px 34px;
+    background:var(--mustard);
+    color:var(--ink);
+    text-decoration:none;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.9rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    transition:transform .15s ease;
+  }
+  .final-cta:hover{transform:translateY(-2px);}
+  .final .footer-note{
+    margin-top:18px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.78rem;
+    opacity:0.6;
+  }
+  footer{
+    padding:26px 0 50px;
+    text-align:center;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.72rem;
+    color:var(--sage);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .stamp{animation:none;}
+    *{transition:none !important;}
+  }
+
+  :focus-visible{
+    outline:2.5px solid var(--rust);
+    outline-offset:2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="filebar">
+  <div class="filebar-inner">
+    <span class="filebar-tag">FILE NO. 0447-MAX // SLEEP DIVISION</span>
+    <a href="#pricing" class="filebar-cta">Preorder — $999</a>
+  </div>
+</div>
+
+<div class="wrap hero">
+  <div class="dossier">
+    <div class="dossier-head">
+      <span>CONFIDENTIAL PERFORMANCE DOSSIER</span>
+      <span>SUBJECT: YOU</span>
+    </div>
+    <div class="dossier-body">
+      <span class="stamp">Needs Improvement</span>
+      <span class="eyebrow">Pillow Performance MAX</span>
+      <h1>Sleep on your mistakes.<br><span class="strike">Wake up rested.</span></h1>
+      <h2>Wake up determined never to repeat them.</h2>
+      <p class="lede">Every night you lay your head down. Every morning, your pillow reminds you exactly where you fell short. This is the world's first AI-powered performance pillow — built to make sure mediocrity never gets a full night's sleep.</p>
+      <div class="review-flow" style="margin-top:28px; color:var(--ink); border-color:var(--line);">
+        <span style="border-color:var(--line);">Built for founders</span>
+        <span style="border-color:var(--line);">Designed for overthinkers</span>
+        <span style="border-color:var(--line);">Engineered for slightly less embarrassing tomorrows</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="section-divider">
+
+<section>
+  <div class="wrap confess">
+    <span class="label">01 / Diagnosis</span>
+    <h2 style="margin-top:14px;">You already replay your mistakes in bed. We just automated it.</h2>
+    <p style="color:var(--ink-soft); margin-top:16px;">Our proprietary AI analyzes your calendar, messages, productivity, habits, fitness, and social signals to deliver one brutally personalized insight before you fall asleep.</p>
+    <div class="quotes">
+      <p>"You interrupted three people today."</p>
+      <p>"You spent 2 hours deciding between two fonts."</p>
+      <p>"You said 'let's circle back' without ever circling back."</p>
+      <p>"You overshared today. Here it is again, so you can decide for yourself."</p>
+      <p>"Your LinkedIn post has a typo. It's been two days. No one has liked it."</p>
+    </div>
+    <p style="margin-top:26px; color:var(--ink-soft);">Growth starts with uncomfortable conversations. Now they're built into your pillow.</p>
+  </div>
+</section>
+
+<div class="review-strip">
+  <div class="wrap">
+    <span class="label">02 / The Mechanism</span>
+    <h2 style="margin-top:14px;">Performance Review™ Sleep Mode</h2>
+    <div class="review-flow">
+      <span>Every evening</span>
+      <span>One mistake</span>
+      <span>No sugarcoating</span>
+    </div>
+    <p class="sub">Your AI identifies the highest-leverage behavior holding you back and quietly whispers it through embedded speakers while you drift off. Like therapy — if therapy wanted quarterly business results.</p>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <span class="num">03</span>
+      <h2 class="section-title">MAX Features</h2>
+    </div>
+    <div class="features">
+      <div class="feature">
+        <div class="ficon">🧠</div>
+        <h3>AI Daily Performance Critic</h3>
+        <p>One personalized lesson from today's failures. Never make the same mistake twice.</p>
+        <div class="cite">You'll discover exciting new ones.</div>
+      </div>
+      <div class="feature">
+        <div class="ficon">📭</div>
+        <h3>Unresponded Tracker™</h3>
+        <p>Every message that's been left on read. Every thread that never closed. All of it, timestamped, so you never forget.</p>
+        <div class="cite">3 days, 11 hours since you asked Dave "does this work for you?" Still no reply.</div>
+      </div>
+      <div class="feature">
+        <div class="ficon">😬</div>
+        <h3>Regret Replay</h3>
+        <p>Can't remember that awkward thing you said? Neither could we — until the AI found it.</p>
+      </div>
+      <div class="feature">
+        <div class="ficon">🚀</div>
+        <h3>Founder Mode</h3>
+        <p>Optimized criticism for startup operators.</p>
+        <div class="cite">"Your biggest competitor shipped while you were tweaking the logo."</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <span class="num">04</span>
+      <h2 class="section-title">Testimonials</h2>
+    </div>
+    <div class="testi-grid">
+      <div class="testi">
+        <div class="stars">★★★★★</div>
+        <p>"I haven't needed sleep in days."</p>
+        <div class="who">Early Beta User</div>
+      </div>
+      <div class="testi">
+        <div class="stars">★★★★★</div>
+        <p>"My Apple Watch tracks my sleep. My pillow tracks my disappointment."</p>
+        <div class="who">Product Designer</div>
+      </div>
+      <div class="testi">
+        <div class="stars">★★★★★</div>
+        <p>"I tried turning it off. It emailed me the feedback instead."</p>
+        <div class="who">Series A Founder</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <span class="num">05</span>
+      <h2 class="section-title">How it compares</h2>
+    </div>
+    <table class="compare">
+      <thead>
+        <tr><th>Feature</th><th>Normal Pillow</th><th>Pillow Performance MAX</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Supports your head</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+        <tr><td>Supports your personal growth</td><td class="no">No</td><td>Reluctantly</td></tr>
+        <tr><td>Gives nightly performance reviews</td><td class="no">No</td><td class="yes">Every night</td></tr>
+        <tr><td>Tracks who left you on read</td><td class="no">No</td><td class="yes">Obsessively</td></tr>
+        <tr><td>Damages your ego</td><td>Rarely</td><td class="no">Guaranteed</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <div class="section-head" style="justify-content:center;">
+      <span class="num">06</span>
+      <h2 class="section-title">Pricing</h2>
+    </div>
+    <div class="pricing-card">
+      <div class="pricing-head">
+        <span class="label">Pillow Performance MAX</span>
+        <div class="price">$999</div>
+        <div class="pricing-sub">or 36 monthly payments — self-improvement shouldn't have to wait</div>
+      </div>
+      <ul class="pricing-list">
+        <li>AI Performance Critic</li>
+        <li>Unresponded Tracker™</li>
+        <li>Regret Replay</li>
+        <li>Founder Mode</li>
+        <li>Lifetime existential updates</li>
+      </ul>
+      <a href="#pricing" class="pricing-cta">Preorder Now</a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap" style="max-width:720px;">
+    <div class="section-head">
+      <span class="num">07</span>
+      <h2 class="section-title">FAQ</h2>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q">Does it actually know what I did today?</div>
+      <div class="faq-a">Unfortunately.</div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q">Can I mute the feedback?</div>
+      <div class="faq-a">Yes. We'll remind you tomorrow that you muted it.</div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q">Is it comfortable?</div>
+      <div class="faq-a">Physically? Very.</div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-q">Does it work with couples?</div>
+      <div class="faq-a">Yes. It will critique both of you independently.</div>
+    </div>
+  </div>
+</section>
+
+<div class="final">
+  <div class="wrap" style="padding:80px 24px;">
+    <span class="label" style="color:var(--mustard);">Closing Statement</span>
+    <h2 style="margin-top:14px;">Stop sleeping on your potential.<br>Start sleeping on your mistakes.</h2>
+    <div class="sub">Tomorrow's disappointment starts tonight.</div>
+    <a href="#pricing" class="final-cta">Preorder Pillow Performance MAX</a>
+    <div class="footer-note">FILE NO. 0447-MAX — DO NOT DESTROY</div>
+  </div>
+</div>
+
+<footer>© Pillow Performance MAX. Results not guaranteed. Ego not included.</footer>
+
+
+</body>
+</html>
